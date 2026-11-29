@@ -166,6 +166,28 @@ python audit_bundle.py verify evidence.json --rpc http://127.0.0.1:8545       # 
 
 `export` pages through the audit log and saves every record with its Merkle proof. `verify` re-checks each record exactly like `verify_proof.py` and prints a per-batch table: verified on-chain, Merkle-only, pending or tampered. It names each record that fails and flags any record that appears twice with different contents. Each batch's on-chain root is read only once, so large exports stay fast.
 
+### Least-privilege review
+
+Every permission an agent holds is one an attacker inherits if that agent is compromised. `privilege_report.py` compares what each agent was **granted** with what the audit log shows it actually **used**, and says what to take away:
+
+```bash
+python privilege_report.py http://127.0.0.1:8001                          # whole audit log
+python privilege_report.py http://127.0.0.1:8001 --days 30 --markdown -o review.md
+python privilege_report.py --agents agents.json --bundle evidence.json    # offline, from an audit_bundle export
+```
+
+```text
+⚠️ 5 finding(s): 2 of 5 granted permissions unused
+  findings:
+    DECOMMISSIONED Agent_D     VERIFY_ORDER          retired agent still holds permissions
+    OUT_OF_SCOPE   Agent_B     PROCESS_PAYMENT       1 attempt(s) to use a permission it does not hold
+    UNUSED         Agent_C     REFUND                delegated by Agent_A, never used in the review window
+    UNUSED         Agent_D     VERIFY_ORDER          direct, never used in the review window
+    NO_EXPIRY      Agent_C     REFUND                delegated by Agent_A with no expiry date
+```
+
+Only `ALLOW` and `REVIEW` decisions count as use; a blocked attempt does not. The Markdown output is a checklist you can paste into a ticket, and `--fail-on-findings` makes it exit 1 for a scheduled CI check.
+
 ## 🗺️ Dashboard pages
 
 `Dashboard` · `Agents` · `Trust Graph` · `Live Governance` · `Threat Lab` · `ML Analytics` · `Revocation` · `Evaluation` · `Blockchain Audit`
