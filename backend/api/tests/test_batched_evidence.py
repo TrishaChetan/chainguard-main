@@ -87,6 +87,20 @@ class BatchedEvidenceTests(unittest.TestCase):
         self.assertEqual(response.json()["registered_agents"], 4)
         self.assertIsNone(response.json()["average_pipeline_latency_ms"])
 
+    def test_audit_chain_reports_head_and_detects_a_deleted_record(self):
+        response = self.client.get("/api/audit/chain")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["ok"] and body["complete_from_genesis"])
+        self.assertEqual(body["head"]["head_sequence"], 4)
+        self.assertEqual(body["chained_records"], 5)
+        log = self.directory / "audit.jsonl"
+        lines = log.read_text(encoding="utf-8").splitlines()
+        log.write_text("\n".join(lines[:2] + lines[3:]) + "\n", encoding="utf-8")
+        body = self.client.get("/api/audit/chain").json()
+        self.assertFalse(body["ok"])
+        self.assertEqual([f["kind"] for f in body["findings"]], ["GAP"])
+
     def test_metrics_preserve_zero_legacy_transactions(self):
         response = self.client.get("/api/metrics")
         self.assertEqual(response.status_code, 200)

@@ -18,6 +18,7 @@ from web3 import Web3
 
 from .persistence import FileLock, atomic_write
 from .evidence import EvidenceError, validate_record, decode_json
+from . import log_chain
 
 
 AUDIT_LOG_PATH = Path(__file__).resolve().parent / "data" / "audit_logs.jsonl"
@@ -196,8 +197,15 @@ class AuditLogStore:
         if not isinstance(action_id, str) or not action_id:
             raise ValueError("Audit records require a non-empty action_id")
         with self._lock:
-            if any(existing["action_id"] == action_id for existing in self._read_records()):
+            existing_records = self._read_records_unlocked()
+            if any(existing["action_id"] == action_id for existing in existing_records):
                 raise DuplicateActionIdError(f"Audit action_id already exists: {action_id}")
+            # Bind this record to its predecessor (see log_chain). The link is
+            # computed under the lock from the committed log. Any linkage the
+            # caller supplied (e.g. on a copied record) is replaced, never
+            # trusted, so it cannot be forged to hide a deletion.
+            value["metadata"][log_chain.FIELD] = log_chain.link_for(existing_records, hash_record)
+            encoded = canonicalize_record(value)
             # Preserve every committed byte as a prefix. Atomic publication
             # avoids a killed writer leaving a torn JSONL tail; the tradeoff is
             # copying the existing log, rather than an in-place physical append.
@@ -222,3 +230,12 @@ class AuditLogStore:
 
     def count(self) -> int:
         return len(self._read_records())
+
+    def head(self) -> dict[str, Any]:
+        """A (sequence, hash) checkpoint auditors can pin to detect later truncation."""
+        return log_chain.chain_head(self._read_records(), hash_record)
+
+    def verify_chain(self, expected_head: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Check that no record was removed, reordered or relinked."""
+        return log_chain.verify_chain(self._read_records(), hash_record,
+                                      expected_head=expected_head, positional=True)
