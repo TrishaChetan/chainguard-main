@@ -166,6 +166,17 @@ python audit_bundle.py verify evidence.json --rpc http://127.0.0.1:8545       # 
 
 `export` pages through the audit log and saves every record with its Merkle proof. `verify` re-checks each record exactly like `verify_proof.py` and prints a per-batch table: verified on-chain, Merkle-only, pending or tampered. It names each record that fails and flags any record that appears twice with different contents. Each batch's on-chain root is read only once, so large exports stay fast.
 
+### Prove nothing was deleted
+
+A Merkle proof shows a record wasn't *edited*. It can't show that nothing was *left out*. So every audit record also commits to the hash of the record before it (`metadata.log_chain = {sequence, previous_hash}`), and that link sits inside the anchored Merkle leaf. Delete one record, or a whole batch, and the next record's link breaks. Rewriting that link changes the record's hash, so its own on-chain proof fails instead.
+
+```bash
+curl -s http://127.0.0.1:8001/api/audit/chain          # {"ok": true, "head": {"head_sequence": 41, "head_hash": "0x9f…"}, …}
+python audit_bundle.py verify evidence.json --expect-head 41:0x9f…   # + nothing truncated since you pinned it
+```
+
+`audit_bundle.py verify` reports `GAP`, `BROKEN_LINK`, `OUT_OF_ORDER`, `DUPLICATE_SEQUENCE` and, against a pinned head, `TRUNCATED` / `HEAD_MISMATCH`. Records written before chaining existed are reported as legacy, never as tampering.
+
 ### Least-privilege review
 
 Every permission an agent holds is one an attacker inherits if that agent is compromised. `privilege_report.py` compares what each agent was **granted** with what the audit log shows it actually **used**, and says what to take away:

@@ -131,6 +131,12 @@ def audit_logs(limit: int = Query(default=100, ge=1, le=500), offset: int = Quer
     return services.audit_logs(limit=limit, offset=offset)
 
 
+@app.get("/api/audit/chain")
+def audit_chain():
+    """Pin `head` now; a later export that lacks it, or differs, was truncated or rewritten."""
+    return services.audit_chain()
+
+
 @app.get("/api/audit/batches")
 def audit_batches(limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0)):
     return services.audit_batches(limit=limit, offset=offset)
