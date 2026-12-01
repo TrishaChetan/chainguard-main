@@ -60,6 +60,7 @@ def main(names=None):
         stack.enter_context(patch.object(pipeline, "AUDIT_LOG_STORE", store))
         stack.enter_context(patch.object(pipeline, "AUDIT_BATCH_MANAGER", BatchManager(store, folder / "batches.json")))
         from backend.core.governance.circuit_breaker import CircuitBreaker
+        from backend.api import security
         breaker = CircuitBreaker(folder / "circuit_breaker.json")
         stack.enter_context(patch.object(pipeline, "CIRCUIT_BREAKER", breaker))
 
@@ -130,6 +131,7 @@ def main(names=None):
             # with no recorded behaviour so tests stay order-independent.
             def startTest(self, test):
                 breaker.reset()
+                security.LIMITER.reset()
                 super().startTest(test)
 
         result = unittest.TextTestRunner(verbosity=2, resultclass=IsolatedResult).run(suite)
