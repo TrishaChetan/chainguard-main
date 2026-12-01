@@ -66,7 +66,7 @@ Every decision is written to a tamper-evident audit log whose Merkle roots are c
 | Blockchain | Solidity 0.8.28, Hardhat, Web3.py, ethers |
 | ML | scikit-learn (Isolation Forest), NumPy, joblib |
 | Frontend | React 19, Vite, Tailwind CSS, React Flow, Recharts, Framer Motion |
-| Testing | unittest, Node test runner, Playwright |
+| Testing | unittest, Hypothesis (property-based), Node test runner, Playwright |
 | Storage | JSON / JSONL files — no database required |
 
 ## 🚀 Getting started
@@ -155,6 +155,8 @@ python verify_proof.py --fetch http://127.0.0.1:8001 <ACTION_ID> --rpc http://12
 python verify_proof.py proof.json --record edited.json               # an edited record → ⛔ DOES NOT VERIFY
 ```
 
+The proof's *shape* is checked too: exactly as many siblings as a batch of that size needs, each on the side the leaf's position dictates, and with `--rpc` the batch size must equal the `logCount` anchored on-chain. That closes the duplicated-last-leaf trick (the CVE-2012-2459 pattern) where `[a,b,c]` and `[a,b,c,c]` share a root. `--strict` refuses proofs from older servers that omit the leaf position.
+
 Each step is printed with ✓/✗; `--json` gives machine-readable output. Exit code 0 = verified, 1 = does not verify, 2 = still pending or bad input. If the chain can't be reached, that's reported as "not checked", never as tampering.
 
 ### Hand an auditor the whole log
@@ -210,6 +212,10 @@ Every push runs on GitHub Actions (`.github/workflows/ci.yml`): the isolated aud
 ```bash
 # Python regression (needs a running Hardhat node on 8545)
 python -m backend.testing.run_regression
+
+# Property-based tests (Hypothesis): Merkle proofs, canonical JSON,
+# signed requests and the audit hash chain, thousands of generated cases
+pytest backend/core/blockchain/tests/test_properties.py backend/core/authorization/tests/test_signature_properties.py
 
 # Smart contracts
 cd blockchain && npm run test:contract

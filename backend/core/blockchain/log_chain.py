@@ -70,7 +70,8 @@ def verify_chain(records: Iterable[dict[str, Any]], hash_record: Callable[[dict]
                  *, expected_head: dict[str, Any] | None = None, positional: bool = False) -> dict[str, Any]:
     """Check sequence continuity and hash links across a set of records.
 
-    ``records`` may arrive in any order (e.g. an exported bundle). With
+    ``records`` must be the complete log but may arrive in any order (e.g. an
+    exported bundle). With
     ``positional=True`` (the complete log file, in storage order) sequences
     must also increase in storage order and the first chained record must sit
     at its own position, so records removed from the very start are caught.
@@ -122,6 +123,12 @@ def verify_chain(records: Iterable[dict[str, Any]], hash_record: Callable[[dict]
     sequences = sorted(by_sequence)
     if sequences:
         first, last = sequences[0], sequences[-1]
+        if not positional and first > legacy:
+            # In a complete log, legacy (pre-chain) records occupy positions
+            # 0..legacy-1, so chaining must start right after them. A later
+            # start means records were removed from the front of the log,
+            # where no surviving predecessor link can reveal it.
+            first = legacy
         missing = sorted(set(range(first, last + 1)) - set(sequences))
         for start, end in _ranges(missing):
             findings.append({"kind": "GAP", "from_sequence": start, "to_sequence": end,

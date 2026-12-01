@@ -145,6 +145,19 @@ class ChainVerifierTests(TestCase):
         records = self.chain(5)
         self.assertTrue(log_chain.verify_chain(list(reversed(records)), hash_record)["ok"])
 
+    def test_front_deletion_is_caught_in_unordered_exports(self):
+        records = self.chain(5)
+        findings = log_chain.verify_chain(records[2:], hash_record)["findings"]
+        self.assertEqual([(f["kind"], f["from_sequence"], f["to_sequence"]) for f in findings], [("GAP", 0, 1)])
+        legacy = [json.loads(canonicalize_record(sample_record(action_id=f"legacy:{i}"))) for i in range(2)]
+        after = []
+        for i in range(3):
+            record = json.loads(canonicalize_record(sample_record(action_id=f"new:{i}")))
+            record["metadata"] = {"log_chain": log_chain.link_for(legacy + after, hash_record)}
+            after.append(record)
+        self.assertTrue(log_chain.verify_chain(legacy + after, hash_record)["ok"])
+        self.assertFalse(log_chain.verify_chain(legacy[:1] + after, hash_record)["ok"])
+
     def test_legacy_records_are_not_tampering(self):
         legacy = [sample_record(action_id=f"legacy:{i}") for i in range(3)]
         result = log_chain.verify_chain(legacy, hash_record)
