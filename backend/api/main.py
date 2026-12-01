@@ -96,6 +96,27 @@ def agent_credentials(agent_id: str):
         raise HTTPException(status_code=404, detail=safe_error(exc)) from None
 
 
+@app.get("/api/swarm/runs")
+def swarm_runs():
+    return services.swarm_runs()
+
+
+@app.get("/api/swarm/latest")
+def swarm_latest():
+    try:
+        return services.swarm_run()
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=safe_error(exc)) from None
+
+
+@app.get("/api/swarm/runs/{run_id}")
+def swarm_run(run_id: str):
+    try:
+        return services.swarm_run(run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=safe_error(exc)) from None
+
+
 @app.get("/api/incident")
 def incident_status():
     return services.incident_status()

@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Blocks, FlaskConical, LayoutDashboard,
-  LockKeyhole, Network, Radio, ScanSearch,
+  LockKeyhole, Network, Radio, ScanSearch, Workflow,
 } from 'lucide-react'
 
 export const navigation = [
@@ -13,4 +13,5 @@ export const navigation = [
   { to: '/revocation', label: 'Revocation', icon: LockKeyhole, title: 'Public proof' },
   { to: '/evaluation', label: 'Evaluation', icon: Activity, title: 'Final evidence' },
   { to: '/blockchain-audit', label: 'Blockchain Audit', icon: ScanSearch, title: 'Merkle audit proofs' },
+  { to: '/agent-swarm', label: 'Agent Swarm', icon: Workflow, title: 'Autonomous LLM agents' },
 ]

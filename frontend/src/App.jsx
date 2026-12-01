@@ -11,6 +11,7 @@ const Analytics = lazy(() => import('./pages/Analytics'))
 const Revocation = lazy(() => import('./pages/Revocation'))
 const Evaluation = lazy(() => import('./pages/Evaluation'))
 const AuditExplorer = lazy(() => import('./pages/AuditExplorer'))
+const AgentSwarm = lazy(() => import('./pages/AgentSwarm'))
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="revocation" element={<Revocation />} />
           <Route path="evaluation" element={<Evaluation />} />
           <Route path="blockchain-audit" element={<AuditExplorer />} />
+          <Route path="agent-swarm" element={<AgentSwarm />} />
           <Route path="*" element={<section className="panel" style={{ padding: 24 }}>
             <h1>Page not found</h1>
             <p>The requested page does not exist. Use the navigation or return to the dashboard.</p>

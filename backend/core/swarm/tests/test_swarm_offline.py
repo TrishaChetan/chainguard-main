@@ -219,3 +219,26 @@ class SwarmDriftTests(unittest.TestCase):
 
     def test_unknown_role_is_anomalous(self):
         self.assertEqual(self.score("wizard", "VERIFY_ORDER", 2), 2)
+
+
+class SwarmApiTests(unittest.TestCase):
+    def test_latest_listing_lookup_and_traversal(self):
+        import tempfile
+        from pathlib import Path
+        from fastapi.testclient import TestClient
+        from backend.api.main import app
+        from backend.core.swarm import __main__ as cli
+        with tempfile.TemporaryDirectory() as folder, patch.object(cli, "REPORT_DIR", Path(folder)):
+            client = TestClient(app)
+            self.assertEqual(client.get("/api/swarm/latest").status_code, 404)
+            report = {"run_id": "ab" * 16, "finished_at": "now", "brain": {"kind": "scripted", "model": "m"},
+                      "stats": {"agents": 9}, "stop_reason": "done", "events": [], "drift_trace": [1]}
+            (Path(folder) / "latest.json").write_text(json.dumps(report))
+            (Path(folder) / f"run-{'ab' * 6}.json").write_text(json.dumps(report))
+            latest = client.get("/api/swarm/latest").json()
+            self.assertEqual(latest["stats"]["agents"], 9)
+            self.assertNotIn("drift_trace", latest)
+            self.assertEqual(client.get("/api/swarm/runs").json()["runs"][0]["agents"], 9)
+            self.assertEqual(client.get(f"/api/swarm/runs/{'ab' * 6}").status_code, 200)
+            for bad in ("..%2Flatest", "ABABABABABAB", "abc"):
+                self.assertEqual(client.get(f"/api/swarm/runs/{bad}").status_code, 404, bad)
