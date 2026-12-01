@@ -81,8 +81,8 @@ def verify_bundle(bundle: dict, rpc: str | None = None, contract: str | None = N
     if not isinstance(proofs, list):
         raise ValueError("not a ChainGuard evidence bundle (no 'proofs' list)")
     # one RPC call per batch, not per record
-    original = verify_proof.onchain_root
-    verify_proof.onchain_root = functools.lru_cache(maxsize=None)(original)
+    original = verify_proof.onchain_batch
+    verify_proof.onchain_batch = functools.lru_cache(maxsize=None)(original)
     try:
         results = []
         for p in proofs:
@@ -91,7 +91,7 @@ def verify_bundle(bundle: dict, rpc: str | None = None, contract: str | None = N
             results.append({"action_id": p.get("action_id"), "batch_id": p.get("batch_id"),
                             "verdict": verdict, "problem": problem})
     finally:
-        verify_proof.onchain_root = original
+        verify_proof.onchain_batch = original
 
     # The same action id twice with *different* contents means one copy was edited.
     versions: dict[str, set] = defaultdict(set)

@@ -61,3 +61,54 @@ def generate_merkle_proof(leaf_hashes: list[str | bytes], leaf_index: int) -> li
         proof.append({"hash": level[sibling_index], "position": position})
         index //= 2
     return proof
+
+
+def proof_depth(leaf_count: int) -> int:
+    """Number of siblings a valid proof has for a tree of ``leaf_count`` leaves."""
+    if type(leaf_count) is not int or leaf_count < 1:
+        raise ValueError("leaf_count must be a positive integer")
+    depth, width = 0, leaf_count
+    while width > 1:
+        width = (width + 1) // 2
+        depth += 1
+    return depth
+
+
+def root_from_indexed_proof(leaf: str | bytes, leaf_index: int, leaf_count: int,
+                            siblings: list[dict]) -> str:
+    """Fold a proof into a root, rejecting any proof whose *shape* is wrong.
+
+    Folding siblings blindly accepts proofs that no honest tree produces. This
+    strict form binds the proof to one leaf position in one tree size:
+
+    - exactly ``proof_depth(leaf_count)`` siblings, so an internal node can
+      never be passed off as a leaf with a shortened proof
+    - every ``position`` is the one ``leaf_index`` implies at that level
+    - the unpaired last node of an odd-width level may only be paired with
+      itself, which is what the builder does
+
+    Because this tree duplicates the last node on odd levels, ``[a, b, c]`` and
+    ``[a, b, c, c]`` share a root (the CVE-2012-2459 shape). Binding
+    ``leaf_count`` here, and to the ``logCount`` anchored on-chain, is what
+    keeps that from becoming an extra, phantom record.
+    """
+    if type(leaf_index) is not int or type(leaf_count) is not int:
+        raise ValueError("leaf_index and leaf_count must be integers")
+    if leaf_count < 1 or not 0 <= leaf_index < leaf_count:
+        raise ValueError("leaf_index is outside the batch")
+    if not isinstance(siblings, list) or len(siblings) != proof_depth(leaf_count):
+        raise ValueError(f"a {leaf_count}-leaf batch needs exactly {proof_depth(leaf_count)} sibling(s)")
+    current = _hex(_digest_bytes(leaf))
+    width, index = leaf_count, leaf_index
+    for level, sibling in enumerate(siblings):
+        if not isinstance(sibling, dict) or set(sibling) != {"hash", "position"}:
+            raise ValueError(f"sibling {level} must be exactly {{hash, position}}")
+        expected = "left" if index % 2 else "right"
+        if sibling["position"] != expected:
+            raise ValueError(f"sibling {level} must be on the {expected} for leaf {leaf_index}")
+        value = _hex(_digest_bytes(sibling["hash"]))
+        if width % 2 and index == width - 1 and value != current:
+            raise ValueError(f"sibling {level} of an unpaired node must be the node itself")
+        current = hash_pair(value, current) if expected == "left" else hash_pair(current, value)
+        width, index = (width + 1) // 2, index // 2
+    return current

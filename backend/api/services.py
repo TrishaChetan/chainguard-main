@@ -648,6 +648,10 @@ def _audit_action_proof(action_id: str, record_to_verify: dict | None = None) ->
     )
     result.update({
         "proof_siblings": proof["siblings"],
+        # Position and batch size let an outside verifier check the proof's
+        # shape and compare the size with the logCount anchored on-chain.
+        "leaf_index": proof["leaf_index"],
+        "leaf_count": proof["leaf_count"],
         "calculated_root": proof["merkle_root"] if local_proof_valid else None,
         "batch_id": batch["batch_id"],
     })
