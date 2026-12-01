@@ -1,0 +1,2 @@
+# Test-only tooling. Runtime dependencies live in requirements.txt.
+pytest>=8,<10
