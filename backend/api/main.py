@@ -11,6 +11,7 @@ from backend.core.blockchain.evidence import EvidenceError
 
 from backend.core.blockchain.diagnostics import safe_error, public_data, redact_text
 from backend.api import services
+from backend.api.security import BodySizeLimitMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware
 from backend.api.schemas import ActionInput, AuditVerifyInput, GovernanceStreamRequest, IncidentPauseInput
 from backend.core.authorization.authentication import AuthenticationError
 
@@ -62,8 +63,14 @@ app.add_middleware(
     allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    # Only what the dashboard and signed clients actually send.
+    allow_headers=["Content-Type", "X-ChainGuard-Authentication"],
 )
+# Outermost last: rate limit first, then size limit, then headers on every
+# response (including 413/429 and CORS preflights).
+app.add_middleware(BodySizeLimitMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.get("/api/health")

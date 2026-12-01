@@ -233,6 +233,10 @@ python -m backend.core.blockchain.incident unpause
 
 Over HTTP, `POST /api/incident/pause` and `/api/incident/unpause` need a `ROOT_AUTHORIZER`-signed envelope in `X-ChainGuard-Authentication`. Pause and unpause emit `IncidentModeEntered` / `IncidentModeExited` events with the reason and duration. Registries deployed before this feature (like the Sepolia reference) report `supported: false` and are never treated as paused.
 
+## 🔒 HTTP boundary
+
+Every API response carries `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, `Cache-Control: no-store` and a deny-all CSP. Request bodies over 64 KiB are refused with `413` before parsing, including streamed bodies with no `Content-Length`. POST requests and WebSocket handshakes, the calls that run the pipeline, sign or touch the chain, are rate-limited per client (burst 30, 5/s) with `429` + `Retry-After`. CORS allows only the dashboard origin and the two headers it sends. Tune with `CHAINGUARD_MAX_BODY_BYTES`, `CHAINGUARD_RATE_LIMIT_BURST` and `CHAINGUARD_RATE_LIMIT_PER_SECOND`.
+
 ## 🗺️ Dashboard pages
 
 `Dashboard` · `Agents` · `Trust Graph` · `Live Governance` · `Threat Lab` · `ML Analytics` · `Revocation` · `Evaluation` · `Blockchain Audit`
