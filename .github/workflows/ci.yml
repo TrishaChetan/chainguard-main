@@ -38,6 +38,7 @@ jobs:
           backend/core/blockchain/tests/test_verify_proof.py
           backend/core/blockchain/tests/test_audit_bundle.py
           backend/core/blockchain/tests/test_privilege_report.py
+          backend/core/blockchain/tests/test_log_chain.py
           -k "not chain_anchor"
 
   frontend:

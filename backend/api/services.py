@@ -13,6 +13,7 @@ from backend.core.blockchain.diagnostics import public_response
 from backend.core.blockchain import chain, integration
 from backend.core.blockchain.anchor import get_proof, verify_proof
 from backend.core.blockchain.audit_log import hash_record
+from backend.core.blockchain import log_chain
 from backend.core.blockchain.batch_manager import batch_key
 from backend.core.blockchain.batch_verifier import verify_anchored_proof, verify_proof as verify_merkle_proof
 from backend.core.tracing.tracer import trace_action, trace_agent_authority
@@ -524,6 +525,16 @@ def audit_logs(limit: int = 100, offset: int = 0) -> dict:
                 for record in selected
             ],
         }
+
+
+@public_response
+def audit_chain() -> dict:
+    """Log-completeness view: pinned head checkpoint plus hash-chain continuity."""
+    manager = pipeline.AUDIT_BATCH_MANAGER
+    with manager.snapshot() as (records, _):
+        head = log_chain.chain_head(records, hash_record)
+        continuity = log_chain.verify_chain(records, hash_record, positional=True)
+    return {"head": head, **continuity}
 
 
 @public_response
