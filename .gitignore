@@ -138,6 +138,7 @@ temp*/
 *.lock
 
 # Mutable identity replay and local authority snapshots.
+circuit_breaker.json
 authentication_nonces.json
 authorization_state*.json
 grant_authority.json
