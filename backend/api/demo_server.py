@@ -20,6 +20,7 @@ from backend.core.governance import main as module6_main
 from backend.core.blockchain.audit_log import AuditLogStore
 from backend.core.blockchain.batch_manager import BatchManager
 from backend.core.governance import pipeline
+from backend.core.governance.circuit_breaker import CircuitBreaker
 from backend.api import services
 from backend.api.main import app
 from backend.core.authorization.demo_identity import DemoIdentity
@@ -132,6 +133,8 @@ def main() -> None:
         pipeline.AUDIT_BATCH_MANAGER = BatchManager(
             pipeline.AUDIT_LOG_STORE, data_dir / "batches.json", batch_size=5,
         )
+        # Quarantine state belongs to this disposable deployment too.
+        pipeline.CIRCUIT_BREAKER = CircuitBreaker(data_dir / "circuit_breaker.json")
 
         pipeline.DATA_DIR = data_dir
         module6_main.DATA_DIR = data_dir
