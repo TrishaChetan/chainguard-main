@@ -11,7 +11,7 @@ from backend.core.blockchain.evidence import EvidenceError
 
 from backend.core.blockchain.diagnostics import safe_error, public_data, redact_text
 from backend.api import services
-from backend.api.schemas import ActionInput, AuditVerifyInput, GovernanceStreamRequest
+from backend.api.schemas import ActionInput, AuditVerifyInput, GovernanceStreamRequest, IncidentPauseInput
 from backend.core.authorization.authentication import AuthenticationError
 
 app = FastAPI(title="ChainGuard-AI API", version="1.0.0")
@@ -87,6 +87,24 @@ def agent_credentials(agent_id: str):
         return services.agent_credentials(agent_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=safe_error(exc)) from None
+
+
+@app.get("/api/incident")
+def incident_status():
+    return services.incident_status()
+
+
+@app.post("/api/incident/pause")
+def incident_pause(request: IncidentPauseInput, x_chainguard_authentication: str | None = Header(default=None)):
+    """Enter incident mode. Requires a ROOT_AUTHORIZER-signed `incident_pause`
+    envelope for payload {"reason": reason}."""
+    return services.incident_toggle(True, authentication_header(x_chainguard_authentication), request.reason)
+
+
+@app.post("/api/incident/unpause")
+def incident_unpause(x_chainguard_authentication: str | None = Header(default=None)):
+    """Leave incident mode. Requires a ROOT_AUTHORIZER-signed `incident_unpause` envelope for payload {}."""
+    return services.incident_toggle(False, authentication_header(x_chainguard_authentication))
 
 
 @app.get("/api/quarantine")
