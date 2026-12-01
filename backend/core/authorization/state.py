@@ -67,7 +67,8 @@ def _read(verifier):
                     or not isinstance(value.get("role"), str)
                     or not _string_list(value.get("direct_permissions"))
                     or not isinstance(value.get("delegated_permissions"), list)
-                    or not isinstance(value.get("revoked_permissions"), list)):
+                    or not isinstance(value.get("revoked_permissions"), list)
+                    or not (value.get("baseline") is None or isinstance(value["baseline"], str))):
                 raise ValueError()
             for grant in value["delegated_permissions"]:
                 if not isinstance(grant, dict) or any(not isinstance(grant.get(field), str)

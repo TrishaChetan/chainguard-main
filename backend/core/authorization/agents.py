@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import uuid4
 from datetime import datetime, timezone
 import hashlib
+import re
 from .authentication import authenticate, AuthenticationError
 from .authentication import canonical
 from .state import coordinated_policy
@@ -27,6 +28,9 @@ class Agent:
     direct_permissions: list[str] = field(default_factory=list)
     delegated_permissions: list[dict] = field(default_factory=list)
     revoked_permissions: list[dict] = field(default_factory=list)
+    # Root-signed behavioural archetype for agents spawned at runtime. Drift
+    # detection compares the agent with this role's normal behaviour.
+    baseline: str | None = None
 
     @property
     def effective_permissions(self) -> list[str]:
@@ -143,6 +147,34 @@ def check_permission(agent: Agent, requested_permission: str) -> dict:
         return {"result": "DENIED", "reason": "AGENT_DECOMMISSIONED"}
     if not authority_paths(agent.agent_id, requested_permission):
         return {"result": "DENIED", "reason": "PERMISSION_NOT_GRANTED"}
+    return {"result": "ALLOWED", "reason": None}
+
+
+AGENT_ID_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,95}")
+
+
+@coordinated_policy("register_agent", lambda f: ROOT_AUTHORIZER, lambda f: {
+    "agent_id": f["agent_id"], "role": f["role"], "parent": f["parent"], "baseline": f["baseline"]})
+def register_agent(agent_id: str, role: str, parent: str | None = None, baseline: str | None = None, *,
+                   authentication=None, verifier=None) -> dict:
+    """Admit a new agent identity (no permissions). Requires the root signature.
+
+    Agents spawned at runtime start with nothing: any authority they hold must
+    then be delegated by a signed, scope- and expiry-bound grant.
+    """
+    payload = {"agent_id": agent_id, "role": role, "parent": parent, "baseline": baseline}
+    authenticate(authentication, "register_agent", payload, ROOT_AUTHORIZER, verifier)
+    if (not isinstance(agent_id, str) or not AGENT_ID_PATTERN.fullmatch(agent_id)
+            or agent_id == ROOT_AUTHORIZER or not isinstance(role, str) or not 0 < len(role) <= 80
+            or (baseline is not None and (not isinstance(baseline, str) or not 0 < len(baseline) <= 80))):
+        return {"result": "BLOCKED", "reason": "INVALID_AGENT_IDENTITY"}
+    if agent_id in AGENTS:
+        return {"result": "BLOCKED", "reason": "AGENT_EXISTS"}
+    if parent is not None and (parent not in AGENTS or AGENTS[parent].status != "ACTIVE"):
+        return {"result": "BLOCKED", "reason": "PARENT_NOT_ACTIVE"}
+    AGENTS[agent_id] = Agent(agent_id, role, baseline=baseline)
+    append_action_log(actor=ROOT_AUTHORIZER, action="AGENT_REGISTERED", claimed_authority=ROOT_AUTHORIZER,
+                      result="ALLOWED", target_agent=agent_id, role=role, parent=parent, baseline=baseline)
     return {"result": "ALLOWED", "reason": None}
 
 

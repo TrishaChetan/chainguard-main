@@ -24,6 +24,8 @@ class TrainedDetector:
     training_record_ids: tuple = ()
     last_latency: dict = field(default_factory=dict)
     latency_samples: list = field(default_factory=list)
+    # (feature, limit) pairs; a feature above its limit flags the action.
+    hard_rules: tuple = ()
 
     def clone_history(self):
         return deepcopy(self.history_by_agent)
@@ -67,16 +69,30 @@ def fit_baseline(normal_logs, agent_profiles=None):
     )
 
 
-def _features_for_action(action, model):
+def _features_for_action(action, model, baseline_actor=None):
+    """History is always the real agent's own; identity features may come from a role baseline."""
     actor = action["actor"]
     history = model.history_by_agent.setdefault(actor, [])
-    return extract_features(action, {"events": history, "profile": model.profiles.get(actor, {})}, _trace(action))
+    profile_actor = baseline_actor or actor
+    scored = action if profile_actor == actor else {**action, "actor": profile_actor}
+    return extract_features(scored, {"events": history, "profile": model.profiles.get(profile_actor, {})},
+                            _trace(action))
 
 
-def score_action(action_log_entry, model):
-    """Return (higher-is-more-anomalous score, threshold flag)."""
+def rule_flags(features, model):
+    """Explicit rules for signals a normal-only forest cannot learn (they never vary in normal data)."""
+    return [name for name, limit in getattr(model, "hard_rules", ()) if float(features.get(name, 0.0)) > limit]
+
+
+def score_action(action_log_entry, model, baseline_actor=None):
+    """Return (higher-is-more-anomalous score, threshold flag).
+
+    ``baseline_actor`` scores an agent spawned at runtime against the normal
+    behaviour of its root-registered role instead of an identity the model
+    has never seen. Its own history still drives the temporal features.
+    """
     started = time.perf_counter()
-    features = _features_for_action(action_log_entry, model)
+    features = _features_for_action(action_log_entry, model, baseline_actor)
     extracted = time.perf_counter()
     anomaly_score = -float(model.pipeline.decision_function(_frame([features]))[0])
     scored = time.perf_counter()
@@ -87,7 +103,8 @@ def score_action(action_log_entry, model):
         "total_detection_latency_ms": (scored - started) * 1000,
     }
     model.latency_samples.append(model.last_latency.copy())
-    return anomaly_score, bool(anomaly_score > model.threshold)
+    model.last_rule_flags = rule_flags(features, model)
+    return anomaly_score, bool(anomaly_score > model.threshold or model.last_rule_flags)
 
 
 def calibrate_threshold(model, validation_normal_logs, false_alarm_quantile=0.95):

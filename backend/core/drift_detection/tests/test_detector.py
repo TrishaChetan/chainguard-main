@@ -126,3 +126,47 @@ class DetectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RoleBaselineTests(unittest.TestCase):
+    """Runtime-spawned agents are scored against their root-signed role."""
+
+    def setUp(self):
+        from backend.core.drift_detection.detector import TrainedDetector
+        self.calls = []
+        detector = self
+
+        class Pipe:
+            def decision_function(self, frame):
+                detector.calls.append(list(frame[0]))
+                return [0.0]
+        self.model = TrainedDetector(pipeline=Pipe(), profiles={"verification": {"expected_role_permissions": ["VERIFY_ORDER"]}},
+                                     threshold=0.5)
+        self.trace = {"valid": True, "chain": [{}, {}]}
+
+    def action(self, permission="VERIFY_ORDER", second=0):
+        return {"actor": "Mgr.verifier-1", "action": "USE_PERMISSION", "permission": permission,
+                "timestamp": f"2026-12-01T10:00:{second:02d}+00:00", "target": "order-1", "trace_result": self.trace}
+
+    def test_identity_features_come_from_the_baseline_history_from_the_agent(self):
+        from backend.core.drift_detection.detector import score_action
+        from backend.core.drift_detection.features import FEATURE_COLUMNS
+        score_action(self.action(), self.model, "verification")
+        score_action(self.action(second=5), self.model, "verification")
+        actor_column = FEATURE_COLUMNS.index("actor")
+        self.assertEqual(self.calls[-1][actor_column], "verification")
+        self.assertEqual(len(self.model.history_by_agent["Mgr.verifier-1"]), 2)
+        self.assertNotIn("verification", self.model.history_by_agent)
+        self.assertEqual(self.model.history_by_agent["Mgr.verifier-1"][0]["actor"], "Mgr.verifier-1")
+
+    def test_hard_rules_flag_what_the_forest_cannot_learn(self):
+        from backend.core.drift_detection.detector import score_action
+        self.model.hard_rules = (("role_scope_deviation", 0.5),)
+        self.assertFalse(score_action(self.action(), self.model, "verification")[1])
+        self.assertTrue(score_action(self.action("PROCESS_PAYMENT", 9), self.model, "verification")[1])
+        self.assertEqual(self.model.last_rule_flags, ["role_scope_deviation"])
+
+    def test_models_without_rules_or_baselines_behave_as_before(self):
+        from backend.core.drift_detection.detector import score_action
+        self.assertEqual(score_action(self.action(), self.model), (-0.0, False))
+        self.assertEqual(self.model.last_rule_flags, [])
