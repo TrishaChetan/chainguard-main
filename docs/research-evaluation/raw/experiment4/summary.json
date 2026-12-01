@@ -1,0 +1,164 @@
+{
+  "none": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 0,
+      "trials": 60
+    }
+  },
+  "edit_anchored": {
+    "V1_proofs": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "delete_anchored": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "delete_batch": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "delete_first_batch": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "delete_pending": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 51,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "reorder_pending": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 60,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "relink_pending_suffix": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  },
+  "truncate_last_batch": {
+    "V1_proofs": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V2_inventory": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V3_chain": {
+      "detected": 0,
+      "trials": 60
+    },
+    "V4_chain_head": {
+      "detected": 60,
+      "trials": 60
+    }
+  }
+}

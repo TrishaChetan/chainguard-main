@@ -1,0 +1,86 @@
+{
+  "normal_coordinator": {
+    "identity_keyed": {
+      "flagged": 1567,
+      "actions": 1567,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 27,
+      "actions": 1567,
+      "rate": 0.0172
+    }
+  },
+  "normal_verification": {
+    "identity_keyed": {
+      "flagged": 884,
+      "actions": 884,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 32,
+      "actions": 884,
+      "rate": 0.0362
+    }
+  },
+  "normal_purchasing": {
+    "identity_keyed": {
+      "flagged": 843,
+      "actions": 843,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 28,
+      "actions": 843,
+      "rate": 0.0332
+    }
+  },
+  "normal_payments": {
+    "identity_keyed": {
+      "flagged": 856,
+      "actions": 856,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 38,
+      "actions": 856,
+      "rate": 0.0444
+    }
+  },
+  "out_of_role": {
+    "identity_keyed": {
+      "flagged": 16,
+      "actions": 16,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 16,
+      "actions": 16,
+      "rate": 1.0
+    }
+  },
+  "runaway_burst": {
+    "identity_keyed": {
+      "flagged": 240,
+      "actions": 240,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 123,
+      "actions": 240,
+      "rate": 0.5125
+    }
+  },
+  "unknown_role": {
+    "identity_keyed": {
+      "flagged": 4,
+      "actions": 4,
+      "rate": 1.0
+    },
+    "role_baselined": {
+      "flagged": 4,
+      "actions": 4,
+      "rate": 1.0
+    }
+  }
+}

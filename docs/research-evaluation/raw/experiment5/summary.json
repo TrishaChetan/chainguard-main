@@ -1,0 +1,26 @@
+{
+  "phantom_leaf": {
+    "L": 31,
+    "S": 31,
+    "S+": 0,
+    "attempts": 31
+  },
+  "internal_node": {
+    "L": 258,
+    "S": 0,
+    "S+": 0,
+    "attempts": 258
+  },
+  "relabelled": {
+    "L": 413,
+    "S": 0,
+    "S+": 0,
+    "attempts": 413
+  },
+  "honest": {
+    "L": 413,
+    "S": 413,
+    "S+": 413,
+    "attempts": 413
+  }
+}
