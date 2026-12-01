@@ -25,6 +25,7 @@ from backend.core.revocation import revocation as module5_revocation
 from backend.core.revocation.audit import check_post_revocation_activity
 from backend.core.revocation.revocation import get_revocation_status, verify_revocation_proof
 from backend.core.governance.circuit_breaker import CircuitBreaker, LAYER as BREAKER_LAYER
+from backend.core.blockchain import incident
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 if chain.NETWORK_PROFILE == "sepolia":
@@ -199,6 +200,19 @@ def _verify_chain(action, trace, status, audit):
         return False, "FAILED", evidence
 
 
+def _incident_state():
+    """Registry incident mode for live actions. Unreadable means paused (fail closed)."""
+    try:
+        state = incident.current_status()
+    except Exception as exc:
+        return {"paused": True, "reason": "Registry incident-mode status could not be read "
+                f"({safe_error(exc)}); failing closed"}
+    if state["paused"]:
+        return {"paused": True, "reason": "Registry is in incident mode (paused at "
+                f"{state['paused_at']}); no live agent action is allowed until ROOT_AUTHORIZER unpauses it"}
+    return {"paused": False, "reason": None}
+
+
 def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=None) -> GovernanceVerdict:
     """Return a timed verdict; trace once and pass it into Module 4 scoring."""
     action = dict(action_log_entry)
@@ -254,6 +268,8 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
         chain_verified, chain_status, evidence = _verify_chain(action, trace, status, audit)
         timings["chain_verification_ms"] = (time.perf_counter() - started) * 1000
 
+        incident_state = _incident_state() if live else None
+
     started = time.perf_counter()
     reasons = []
     layers = []
@@ -279,6 +295,10 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
         decision = "REVIEW"
     else:
         decision = "ALLOW"
+    if incident_state and incident_state["paused"]:
+        layers.append("IncidentMode")
+        reasons.append(incident_state["reason"])
+        decision = "BLOCK"
     if quarantine and quarantine["quarantined"]:
         # Valid credentials do not override a quarantine; only a signed
         # ROOT_AUTHORIZER release does.

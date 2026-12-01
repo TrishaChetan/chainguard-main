@@ -54,3 +54,8 @@ class AuditVerifyInput(BaseModel):
         if value is not None:
             json.dumps(value, allow_nan=False)
         return value
+
+
+class IncidentPauseInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=280)

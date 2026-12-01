@@ -221,6 +221,18 @@ python -m backend.core.governance.circuit_breaker release Agent_B # operator rel
 
 Limits are configurable with `CHAINGUARD_BREAKER_BLOCK_LIMIT`, `…_REVIEW_LIMIT`, `…_WINDOW_SECONDS`, `…_RATE_LIMIT` and `…_RATE_WINDOW_SECONDS`.
 
+## 🧯 Incident mode: freeze the registry
+
+If a key leaks or an agent goes rogue, `ROOT_AUTHORIZER` can put `AgentTrustRegistry` into incident mode. It freezes every path that **creates** authority (new agents, credentials, delegations, and new `GrantAuthority` grants) and keeps the paths that **remove** authority or **record** evidence open (revocation, action hashes, audit batches). Responders can still contain and document the incident while everything else is frozen. While paused, the governance pipeline `BLOCK`s every live action (layer `IncidentMode`). If the flag can't be read, it fails closed.
+
+```bash
+python -m backend.core.blockchain.incident pause "Agent_A key suspected compromised"
+curl http://127.0.0.1:8001/api/incident                       # {"supported": true, "paused": true, …}
+python -m backend.core.blockchain.incident unpause
+```
+
+Over HTTP, `POST /api/incident/pause` and `/api/incident/unpause` need a `ROOT_AUTHORIZER`-signed envelope in `X-ChainGuard-Authentication`. Pause and unpause emit `IncidentModeEntered` / `IncidentModeExited` events with the reason and duration. Registries deployed before this feature (like the Sepolia reference) report `supported: false` and are never treated as paused.
+
 ## 🗺️ Dashboard pages
 
 `Dashboard` · `Agents` · `Trust Graph` · `Live Governance` · `Threat Lab` · `ML Analytics` · `Revocation` · `Evaluation` · `Blockchain Audit`

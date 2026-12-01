@@ -350,6 +350,25 @@ def revocation(agent_id: str) -> dict:
 
 
 @public_response
+def incident_status() -> dict:
+    from backend.core.blockchain import incident
+    with LOCK, canonical_context():
+        return incident.current_status()
+
+
+@public_response
+def incident_toggle(enable: bool, authentication=None, reason: str = "") -> dict:
+    """Pause/unpause the registry. Requires a ROOT_AUTHORIZER-signed request."""
+    from backend.core.authorization.authentication import authenticate
+    from backend.core.blockchain import incident
+    operation = incident.PAUSE_OPERATION if enable else incident.UNPAUSE_OPERATION
+    payload = {"reason": reason} if enable else {}
+    with LOCK, canonical_context():
+        authenticate(authentication, operation, payload, "ROOT_AUTHORIZER")
+        return incident.pause(reason) if enable else incident.unpause()
+
+
+@public_response
 def quarantine_status(agent_id: str) -> dict:
     return pipeline.CIRCUIT_BREAKER.status(agent_id)
 

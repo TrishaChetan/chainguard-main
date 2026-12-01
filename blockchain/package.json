@@ -5,7 +5,7 @@
   "scripts": {
     "compile": "hardhat compile",
     "node": "node scripts/start-node.mjs",
-    "test:contract": "node --test --test-concurrency=1 test/registry.test.js test/network-config.test.js test/grant-authority.test.js",
+    "test:contract": "node --test --test-concurrency=1 test/registry.test.js test/network-config.test.js test/grant-authority.test.js test/incident-mode.test.js",
     "deploy:sepolia": "node scripts/deploy-sepolia.js"
   },
   "devDependencies": {

@@ -3,6 +3,7 @@ pragma solidity ^0.8.28;
 
 interface IAgentRegistry {
     function rootAuthorizer() external view returns (address);
+    function paused() external view returns (bool);
     function agentAddresses(bytes32 agentHash) external view returns (address);
     function agentRevoked(bytes32 agentHash) external view returns (bool);
     function getRevocationDetails(bytes32 agentHash) external view returns (
@@ -36,6 +37,11 @@ contract GrantAuthority {
     }
 
     function issueGrant(bytes32 id, bytes32 holder, bytes32 scope, bytes32 parent, uint64 expiresAt) external onlyRoot {
+        // Incident mode on the registry freezes new grants too. Registries
+        // deployed before incident mode have no paused(); they are never paused.
+        try registry.paused() returns (bool frozen) {
+            require(!frozen, "REGISTRY_PAUSED");
+        } catch {}
         require(id != bytes32(0) && !grants[id].exists, "GRANT_EXISTS_OR_INVALID");
         require(scope != bytes32(0) && registry.agentAddresses(holder) != address(0), "INVALID_HOLDER_OR_SCOPE");
         require(!registry.agentRevoked(holder) && expiresAt > block.timestamp, "HOLDER_REVOKED_OR_EXPIRED");

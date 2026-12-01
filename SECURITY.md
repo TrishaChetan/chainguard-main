@@ -27,7 +27,7 @@ not give, for example:
 - altering, deleting or reordering an audit record without `verify_proof.py`
   or `audit_bundle.py verify` reporting it
 - a Merkle proof that verifies for a record that was not in the batch
-- bypassing the registry's root-only checks
+- bypassing the registry's root-only or incident-mode (paused) checks
 - secrets, private keys or request signatures leaking into responses or logs
 
 ## Out of scope
@@ -36,7 +36,7 @@ not give, for example:
   design. Do not reuse those keys anywhere.
 - Denial of service against a local demo instance by exhausting the host.
 - Findings that need an already-compromised `ROOT_AUTHORIZER` key. Root
-  compromise is handled by revocation, not prevented.
+  compromise is handled by revocation and incident mode, not prevented.
 
 ## Supply chain
 

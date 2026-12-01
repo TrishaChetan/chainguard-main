@@ -5,8 +5,16 @@ pragma solidity ^0.8.28;
 /// Full readable JSON remains off-chain. Record IDs are domain-separated
 /// SHA-256 commitments to kind + content hash, allowing one decommission event
 /// to be anchored as both a revocation and an action-log commitment.
+///
+/// Incident mode: `pause` freezes every path that *creates* authority (new
+/// agents, credentials, delegations) while the paths that *remove* authority
+/// or *record* evidence (revocation, action hashes, audit batches) stay open.
+/// Responders can still contain and document an incident while it is frozen.
 contract AgentTrustRegistry {
     address public immutable rootAuthorizer;
+
+    bool public paused;
+    uint64 public pausedAt;
 
     // 1 credential, 2 delegation, 3 revocation, 4 action hash.
     struct Commitment {
@@ -75,16 +83,42 @@ contract AgentTrustRegistry {
         uint64 anchoredAt
     );
 
+    event IncidentModeEntered(address indexed by, bytes32 indexed reasonHash, string reason, uint64 at);
+    event IncidentModeExited(address indexed by, uint64 at, uint64 pausedSeconds);
+
     modifier onlyRoot() {
         require(msg.sender == rootAuthorizer, "ROOT_ONLY");
         _;
+    }
+
+    modifier whenNotPaused() {
+        require(!paused, "REGISTRY_PAUSED");
+        _;
+    }
+
+    /// @notice Enter incident mode: no new agents, credentials or delegations.
+    function pause(string calldata reason) external onlyRoot {
+        require(!paused, "ALREADY_PAUSED");
+        require(bytes(reason).length != 0 && bytes(reason).length <= 280, "INVALID_REASON");
+        paused = true;
+        pausedAt = uint64(block.timestamp);
+        emit IncidentModeEntered(msg.sender, keccak256(bytes(reason)), reason, uint64(block.timestamp));
+    }
+
+    /// @notice Leave incident mode.
+    function unpause() external onlyRoot {
+        require(paused, "NOT_PAUSED");
+        uint64 duration = uint64(block.timestamp) - pausedAt;
+        paused = false;
+        pausedAt = 0;
+        emit IncidentModeExited(msg.sender, uint64(block.timestamp), duration);
     }
 
     constructor() {
         rootAuthorizer = msg.sender;
     }
 
-    function registerAgent(bytes32 agentHash, address account) external onlyRoot {
+    function registerAgent(bytes32 agentHash, address account) external onlyRoot whenNotPaused {
         require(agentHash != bytes32(0) && account != address(0), "INVALID_AGENT");
         require(agentAddresses[agentHash] == address(0), "AGENT_EXISTS");
         require(addressAgents[account] == bytes32(0), "ADDRESS_EXISTS");
@@ -103,7 +137,7 @@ contract AgentTrustRegistry {
         uint64 issuedAt,
         uint64 expiresAt,
         bytes32 contentHash
-    ) external onlyRoot {
+    ) external onlyRoot whenNotPaused {
         _newCommitment(recordId, contentHash, 1);
         require(agentAddresses[agentHash] == agentAddress && agentAddress != address(0), "AGENT_NOT_REGISTERED");
         require(!agentRevoked[agentHash], "AGENT_REVOKED");
@@ -130,7 +164,7 @@ contract AgentTrustRegistry {
         bytes32 delegateeHash,
         bytes32 permissionHash,
         bytes32 contentHash
-    ) external onlyRoot {
+    ) external onlyRoot whenNotPaused {
         _newCommitment(recordId, contentHash, 2);
         require(agentAddresses[delegatorHash] != address(0), "DELEGATOR_NOT_REGISTERED");
         require(agentAddresses[delegateeHash] != address(0), "DELEGATEE_NOT_REGISTERED");
