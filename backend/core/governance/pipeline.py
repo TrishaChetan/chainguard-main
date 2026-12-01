@@ -251,7 +251,10 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
         if applicable:
             # Module 4 consumes the exact Module 3 result; no second trace.
             model_input = {**action, "trace_result": trace}
-            drift_score, drift_flagged = score_action(model_input, _runtime["model"])
+            # A runtime-spawned agent is judged against its root-signed role.
+            baseline = getattr(module1_agents.AGENTS.get(action["actor"]), "baseline", None)
+            drift_score, drift_flagged = (score_action(model_input, _runtime["model"], baseline) if baseline
+                                          else score_action(model_input, _runtime["model"]))
         else:
             drift_score, drift_flagged = None, False
         timings["drift_scoring_ms"] = (time.perf_counter() - started) * 1000
