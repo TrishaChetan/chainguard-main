@@ -24,6 +24,7 @@ from backend.core.drift_detection.detector import score_action
 from backend.core.revocation import revocation as module5_revocation
 from backend.core.revocation.audit import check_post_revocation_activity
 from backend.core.revocation.revocation import get_revocation_status, verify_revocation_proof
+from backend.core.governance.circuit_breaker import CircuitBreaker, LAYER as BREAKER_LAYER
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 if chain.NETWORK_PROFILE == "sepolia":
@@ -32,6 +33,7 @@ MODEL_PATH = Path(__file__).resolve().parents[1] / "drift_detection" / "models" 
 _runtime = {"model": None, "module1_ready": False}
 AUDIT_LOG_STORE = AuditLogStore(DATA_DIR / "audit_logs.jsonl")
 AUDIT_BATCH_MANAGER = BatchManager(AUDIT_LOG_STORE, DATA_DIR / "batches.json")
+CIRCUIT_BREAKER = CircuitBreaker(DATA_DIR / "circuit_breaker.json")
 
 
 @contextmanager
@@ -211,8 +213,12 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
     # Historical replay must pass _authorize and _verify_chain's existing
     # root-sent commitments; missing evidence yields BLOCK, never a grant.
     prepare_runtime()
-    if str(action.get("record_id", "")).startswith("synthetic:"):
+    live = str(action.get("record_id", "")).startswith("synthetic:")
+    if live:
         refresh_policy(verifier)
+    # Read before any scoring: a corrupt breaker state fails closed here.
+    # Historical replays are evidence, not behaviour, and are never counted.
+    quarantine = CIRCUIT_BREAKER.status(action["actor"]) if live else None
     pipeline_started = time.perf_counter()
     timings = {}
 
@@ -273,6 +279,15 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
         decision = "REVIEW"
     else:
         decision = "ALLOW"
+    if quarantine and quarantine["quarantined"]:
+        # Valid credentials do not override a quarantine; only a signed
+        # ROOT_AUTHORIZER release does.
+        layers.append(BREAKER_LAYER)
+        reasons.append("Agent is quarantined by the circuit breaker since "
+                       f"{quarantine['quarantine']['since']}: {quarantine['quarantine']['reason']}. "
+                       "ROOT_AUTHORIZER must release it")
+        decision = "BLOCK"
+    if decision == "ALLOW":
         reasons.append("Authorized with verified chain evidence and no significant drift")
     display_trace = trace if (not authorized or drift_flagged or not trace["valid"]
                               or (status and status["is_revoked"])) else None
@@ -290,6 +305,9 @@ def run_governance_pipeline(action_log_entry, *, authentication=None, verifier=N
     # Persist once at the completed evaluation boundary. Reads/serialization of
     # this verdict do not write a second audit entry.
     AUDIT_LOG_STORE.append(audit_record_from_verdict(verdict))
+    if live:
+        # Counted after the verdict is final; a trip applies from the next action.
+        CIRCUIT_BREAKER.observe(action["actor"], decision)
     # The batch manager must see the same canonical deployment used for this
     # evaluation (including the disposable demo registry). A chain failure
     # stays retryable and does not rewrite the already-computed verdict.

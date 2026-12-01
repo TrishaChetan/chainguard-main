@@ -22,7 +22,8 @@ not give, for example:
 - an `ALLOW` without a valid signature, nonce, grant chain or credential
 - replaying, re-scoping or extending a signed request or grant
 - escalating authority through delegation (scope, expiry, depth or cycles)
-- an action from a revoked agent that is not blocked
+- an action from a revoked or quarantined agent that is not blocked, or a
+  quarantine lifted without a ROOT_AUTHORIZER signature
 - altering, deleting or reordering an audit record without `verify_proof.py`
   or `audit_bundle.py verify` reporting it
 - a Merkle proof that verifies for a record that was not in the batch

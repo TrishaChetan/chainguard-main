@@ -59,6 +59,9 @@ def main(names=None):
         store = AuditLogStore(folder / "audit_logs.jsonl")
         stack.enter_context(patch.object(pipeline, "AUDIT_LOG_STORE", store))
         stack.enter_context(patch.object(pipeline, "AUDIT_BATCH_MANAGER", BatchManager(store, folder / "batches.json")))
+        from backend.core.governance.circuit_breaker import CircuitBreaker
+        breaker = CircuitBreaker(folder / "circuit_breaker.json")
+        stack.enter_context(patch.object(pipeline, "CIRCUIT_BREAKER", breaker))
 
         # Bootstrap grants and subsequent evaluation requests share one genuine
         # cryptographic identity realm. These keys exist only for this fixture.
@@ -122,7 +125,14 @@ def main(names=None):
         print("DISCOVERED_PYTHON_TESTS=" + str(suite.countTestCases()), flush=True)
         stress_path = Path(tempfile.gettempdir()) / "F8_STRESS_RESULTS.json"
         stress_before = stress_path.stat().st_mtime_ns if stress_path.exists() else None
-        result = unittest.TextTestRunner(verbosity=2).run(suite)
+        class IsolatedResult(unittest.TextTestResult):
+            # The circuit breaker is stateful by design; each test starts
+            # with no recorded behaviour so tests stay order-independent.
+            def startTest(self, test):
+                breaker.reset()
+                super().startTest(test)
+
+        result = unittest.TextTestRunner(verbosity=2, resultclass=IsolatedResult).run(suite)
         if stress_path.exists() and stress_path.stat().st_mtime_ns != stress_before:
             shutil.copyfile(stress_path, runtime / "RESEARCH_F8_STRESS_RESULTS.json")
         print(json.dumps({"tests": result.testsRun, "failures": len(result.failures),
