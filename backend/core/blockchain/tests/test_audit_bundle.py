@@ -42,13 +42,13 @@ def test_pending_records_and_chain_checked_once_per_batch(monkeypatch):
 
     def fake_root(rpc, addr, bid):
         calls.append(bid)
-        return root
-    monkeypatch.setattr(verify_proof, "onchain_root", fake_root)
+        return {"root": root, "log_count": 5}
+    monkeypatch.setattr(verify_proof, "onchain_batch", fake_root)
     pending = {"action_id": "act-9", "record": {"action_id": "act-9"}, "proof_siblings": [], "batch_id": None}
     res = audit_bundle.verify_bundle(bundle([api_proof(i) for i in range(5)] + [pending]), rpc="http://chain")
     assert res["totals"] == {"VERIFIED": 5, "PENDING": 1} and res["ok"]
     assert len(calls) == 1                              # cached per batch
-    assert verify_proof.onchain_root is fake_root       # cache removed afterwards
+    assert verify_proof.onchain_batch is fake_root      # cache removed afterwards
 
 
 def test_export_pages_through_logs():

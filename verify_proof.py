@@ -6,9 +6,11 @@ This script does the maths locally instead, so an auditor, a customer or a
 regulator can check a record they were handed:
 
   1. hash the audit record exactly as ChainGuard does (canonical JSON → Keccak-256)
-  2. walk the Merkle siblings up to a root
+  2. walk the Merkle siblings up to a root, checking the proof has exactly the
+     shape an honest tree gives that leaf position in a batch of that size
   3. compare that root with the one the batch id commits to ("batch:0x<root>")
-  4. optionally (--rpc) read the root anchored in AgentTrustRegistry on-chain
+  4. optionally (--rpc) read the root and record count anchored in
+     AgentTrustRegistry on-chain and compare both
 
 Usage
     # save a proof from the API, then check it offline
@@ -20,6 +22,9 @@ Usage
 
     # what if someone edited the record? (should fail)
     python verify_proof.py proof.json --record edited_record.json
+
+    # refuse proofs from older servers that omit the leaf position
+    python verify_proof.py proof.json --strict
 
 Exit codes: 0 verified · 1 does not verify (tampered or wrong proof) · 2 pending / input problem.
 """
@@ -36,7 +41,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web3 import Web3  # noqa: E402
 
 from backend.core.blockchain.audit_log import hash_record  # noqa: E402
-from backend.core.blockchain.merkle import _digest_bytes, _hex, hash_pair  # noqa: E402
+from backend.core.blockchain.merkle import (  # noqa: E402
+    _digest_bytes, _hex, hash_pair, root_from_indexed_proof,
+)
 
 # Only the getter we need: auditBatches(bytes32) -> AuditBatch struct
 AUDIT_BATCHES_ABI = [{
@@ -75,15 +82,22 @@ def root_from_proof(leaf: str, siblings: list[dict]) -> str:
     return current
 
 
-def onchain_root(rpc_url: str, contract_address: str, batch_id: str) -> str | None:
+def onchain_batch(rpc_url: str, contract_address: str, batch_id: str) -> dict | None:
+    """The anchored {root, log_count} for a batch, or None if it was never anchored."""
     w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 10}))
     contract = w3.eth.contract(address=Web3.to_checksum_address(contract_address), abi=AUDIT_BATCHES_ABI)
     stored = contract.functions.auditBatches(Web3.keccak(text=batch_id)).call()
-    return Web3.to_hex(stored[0]) if stored[6] else None
+    return {"root": Web3.to_hex(stored[0]), "log_count": int(stored[1])} if stored[6] else None
+
+
+def onchain_root(rpc_url: str, contract_address: str, batch_id: str) -> str | None:
+    """Backward-compatible helper: only the anchored root."""
+    anchored = onchain_batch(rpc_url, contract_address, batch_id)
+    return anchored["root"] if anchored else None
 
 
 def verify(proof: dict, record: dict | None = None, rpc: str | None = None,
-           contract: str | None = None) -> tuple[str, Check]:
+           contract: str | None = None, strict: bool = False) -> tuple[str, Check]:
     """Returns (verdict, steps) where verdict is VERIFIED, TAMPERED, PENDING or UNCHECKED."""
     c = Check()
     record = record if record is not None else proof.get("record")
@@ -107,8 +121,14 @@ def verify(proof: dict, record: dict | None = None, rpc: str | None = None,
         return "TAMPERED", c
     claimed_root = _hex(_digest_bytes(batch_id.split(":", 1)[1]))
 
+    index, count = proof.get("leaf_index"), proof.get("leaf_count")
     try:
-        root = root_from_proof(leaf, siblings)
+        if index is None and count is None and not strict:
+            root = root_from_proof(leaf, siblings)
+            c.add(None, "proof has no leaf position (older server), so its shape was not checked")
+        else:
+            root = root_from_indexed_proof(leaf, index, count, siblings)
+            c.add(True, f"proof shape matches leaf #{index} of a {count}-record batch")
     except (ValueError, TypeError, KeyError) as e:
         c.add(False, f"malformed proof: {e}")
         return "TAMPERED", c
@@ -125,15 +145,23 @@ def verify(proof: dict, record: dict | None = None, rpc: str | None = None,
         c.add(False, "no contract address in the proof — pass --contract")
         return "TAMPERED", c
     try:
-        anchored = onchain_root(rpc, address, batch_id)
+        anchored = onchain_batch(rpc, address, batch_id)
     except Exception as e:  # network / RPC errors are not evidence of tampering
         c.add(None, f"could not read the chain at {rpc}: {e}")
         return "UNCHECKED", c
     if anchored is None:
         c.add(False, f"batch {batch_id[:22]}… is not anchored in contract {address}")
         return "TAMPERED", c
-    if not c.add(anchored.lower() == root.lower(), f"on-chain root {anchored} at {address}"):
+    if not c.add(anchored["root"].lower() == root.lower(), f"on-chain root {anchored['root']} at {address}"):
         return "TAMPERED", c
+    if count is not None:
+        # Same root, different size would mean a phantom duplicated last leaf.
+        if not c.add(anchored["log_count"] == count,
+                     f"on-chain batch holds {anchored['log_count']} record(s)"
+                     + ("" if anchored["log_count"] == count else f", proof claims {count}")):
+            return "TAMPERED", c
+        if not c.add(index < anchored["log_count"], f"leaf #{index} is inside the anchored batch"):
+            return "TAMPERED", c
     return "VERIFIED", c
 
 
@@ -149,6 +177,8 @@ def main(argv=None) -> int:
     ap.add_argument("--record", help="check this record JSON instead of the one inside the proof")
     ap.add_argument("--rpc", help="Ethereum JSON-RPC URL to compare the root with the anchored one")
     ap.add_argument("--contract", help="AgentTrustRegistry address (default: the one in the proof)")
+    ap.add_argument("--strict", action="store_true",
+                    help="require leaf_index/leaf_count so the proof's shape is always checked")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     args = ap.parse_args(argv)
 
@@ -166,7 +196,7 @@ def main(argv=None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
 
-    verdict, steps = verify(proof, record, args.rpc, args.contract)
+    verdict, steps = verify(proof, record, args.rpc, args.contract, strict=args.strict)
     if args.json:
         print(json.dumps({"verdict": verdict, "steps": [{"ok": ok, "detail": t} for ok, t in steps.steps]}, indent=2))
     else:
