@@ -44,6 +44,7 @@ jobs:
           backend/core/governance/tests/test_circuit_breaker.py
           backend/api/tests/test_http_hardening.py
           backend/core/authorization/tests/test_register_agent.py
+          backend/core/swarm/tests/test_swarm_offline.py
           -k "not chain_anchor and not PipelineTests"
 
   frontend:
