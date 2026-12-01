@@ -350,6 +350,23 @@ def revocation(agent_id: str) -> dict:
 
 
 @public_response
+def quarantine_status(agent_id: str) -> dict:
+    return pipeline.CIRCUIT_BREAKER.status(agent_id)
+
+
+@public_response
+def quarantined_agents() -> dict:
+    agents = pipeline.CIRCUIT_BREAKER.quarantined()
+    return {"count": len(agents), "agents": agents}
+
+
+@public_response
+def release_quarantine(agent_id: str, authentication=None, reason: str = "") -> dict:
+    with LOCK, canonical_context():
+        return pipeline.CIRCUIT_BREAKER.release(agent_id, authentication=authentication, reason=reason)
+
+
+@public_response
 def evaluate(action: ActionInput | dict, authentication=None) -> dict:
     payload = (action if isinstance(action, ActionInput) else ActionInput.model_validate(action)).as_injected_action()
     with LOCK:

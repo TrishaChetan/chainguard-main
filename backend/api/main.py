@@ -89,6 +89,26 @@ def agent_credentials(agent_id: str):
         raise HTTPException(status_code=404, detail=safe_error(exc)) from None
 
 
+@app.get("/api/quarantine")
+def quarantined_agents():
+    return services.quarantined_agents()
+
+
+@app.get("/api/agents/{agent_id}/quarantine")
+def quarantine_status(agent_id: str):
+    return services.quarantine_status(agent_id)
+
+
+@app.post("/api/agents/{agent_id}/release")
+def release_quarantine(agent_id: str, x_chainguard_authentication: str | None = Header(default=None)):
+    """Lift a circuit-breaker quarantine. Requires a ROOT_AUTHORIZER-signed
+    `release_quarantine` envelope for payload {"agent_id": agent_id}."""
+    try:
+        return services.release_quarantine(agent_id, authentication_header(x_chainguard_authentication))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=safe_error(exc)) from None
+
+
 @app.get("/api/trace")
 def trace_authority(agent_id: str, permission: str):
     return services.trace_authority(agent_id, permission)

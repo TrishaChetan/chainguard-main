@@ -12,7 +12,7 @@ ChainGuard answers it. Every agent operation passes through a pipeline that chec
 |:---:|---|
 | ✅ **ALLOW** | Valid identity, valid authority, normal behaviour |
 | ⚠️ **REVIEW** | Authority is valid, but the behaviour is unusual |
-| ⛔ **BLOCK** | Missing, forged, escalated or revoked authority |
+| ⛔ **BLOCK** | Missing, forged, escalated or revoked authority, or a quarantined agent |
 
 Every decision is written to a tamper-evident audit log whose Merkle roots are committed to an Ethereum-compatible smart contract, so anyone can later prove a record was not altered.
 
@@ -200,6 +200,26 @@ python privilege_report.py --agents agents.json --bundle evidence.json    # offl
 ```
 
 Only `ALLOW` and `REVIEW` decisions count as use; a blocked attempt does not. The Markdown output is a checklist you can paste into a ticket, and `--fail-on-findings` makes it exit 1 for a scheduled CI check.
+
+## 🚨 Circuit breaker: quarantine misbehaving agents
+
+Every layer above judges one action at a time. An attacker with a stolen agent key can keep probing: each forged escalation is blocked, but nothing stops the next try, and a runaway agent can flood the pipeline with individually-valid actions. The circuit breaker watches the *pattern* of live, signed evaluations per agent:
+
+| Trigger | Default | Catches |
+|---|---|---|
+| BLOCK verdicts | 3 in 15 min | probing for authority it doesn't have |
+| REVIEW verdicts | 10 in 15 min | sustained anomalous behaviour |
+| Evaluations | 60 in 60 s | runaway / compromised automation |
+
+Once tripped, the agent is **QUARANTINED**: every further action is `BLOCK`ed, *even with valid credentials*, until `ROOT_AUTHORIZER` releases it with a signed `release_quarantine` request (same EIP-191 envelope, nonce and replay protection as every privileged operation). Windows use the server clock, so actions can't be backdated out of them. A corrupt breaker state fails closed. Historical replays never count.
+
+```bash
+curl http://127.0.0.1:8001/api/quarantine                         # who is quarantined, and why
+curl http://127.0.0.1:8001/api/agents/Agent_B/quarantine          # recent counts vs. limits
+python -m backend.core.governance.circuit_breaker release Agent_B # operator release (local chain)
+```
+
+Limits are configurable with `CHAINGUARD_BREAKER_BLOCK_LIMIT`, `…_REVIEW_LIMIT`, `…_WINDOW_SECONDS`, `…_RATE_LIMIT` and `…_RATE_WINDOW_SECONDS`.
 
 ## 🗺️ Dashboard pages
 
