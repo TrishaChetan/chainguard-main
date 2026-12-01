@@ -349,6 +349,43 @@ def revocation(agent_id: str) -> dict:
         return get_revocation_status(agent_id)
 
 
+def _swarm_dir():
+    from backend.core.swarm.__main__ import REPORT_DIR
+    return REPORT_DIR
+
+
+def swarm_runs() -> dict:
+    """Saved swarm run reports, newest first (read-only)."""
+    runs = []
+    for path in sorted(_swarm_dir().glob("run-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        runs.append({"run_id": report.get("run_id", "")[:12], "finished_at": report.get("finished_at"),
+                     "brain": report.get("brain", {}).get("kind"), "model": report.get("brain", {}).get("model"),
+                     "agents": report.get("stats", {}).get("agents"), "stop_reason": report.get("stop_reason")})
+    return {"runs": runs}
+
+
+def swarm_run(run_id: str | None = None) -> dict:
+    import re
+    if run_id is None:
+        path = _swarm_dir() / "latest.json"
+    elif re.fullmatch(r"[0-9a-f]{12}", run_id):
+        path = _swarm_dir() / f"run-{run_id}.json"
+    else:
+        raise LookupError("Unknown swarm run")
+    if not path.is_file():
+        raise LookupError("No swarm run yet: python -m backend.core.swarm run")
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise EvidenceError("SWARM_REPORT_CORRUPT") from None
+    report.pop("drift_trace", None)
+    return report
+
+
 @public_response
 def incident_status() -> dict:
     from backend.core.blockchain import incident

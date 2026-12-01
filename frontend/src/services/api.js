@@ -48,5 +48,8 @@ export const api = {
   verifyAuditAction: (actionId, recordOverride) => request(`/api/audit/actions/${encodeURIComponent(actionId)}/verify`, {
     method: 'POST', body: JSON.stringify(recordOverride ? { record_override: recordOverride } : {}),
   }),
+  swarmLatest: () => request('/api/swarm/latest'),
+  swarmRuns: () => request('/api/swarm/runs'),
+  swarmRun: (runId) => request(`/api/swarm/runs/${encodeURIComponent(runId)}`),
   governanceSocket: () => new WebSocket(`${API_BASE.replace(/^http/, 'ws')}/ws/governance`),
 }
